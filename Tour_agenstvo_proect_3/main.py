@@ -1,6 +1,8 @@
 
-from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi import FastAPI, HTTPException, Request, Depends, status
 import time
+
+from passlib.context import CryptContext
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -12,10 +14,12 @@ from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 
 from database import engine, Base, SessionLocal, get_db
-from models import Tour, Booking
-from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, BookingUpdate
+from models import Tour, Booking, Person
+from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, BookingUpdate, PersonCreate, PersonRead
 
 app = FastAPI(title="Tours", version="2.0.0",)
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 @app.get("/health", status_code=200)
@@ -175,13 +179,27 @@ def booking_delete(id: int, b_id: int, db: Session = Depends(get_db)) -> None:
 
 ###=============Auth================###
 
-@app.post("api/auth/register", status_code=201)
-def create_person():
+@app.post("/api/auth/register", esponse_model=PersonRead, status_code=201)
+def create_person(item: PersonCreate, db: Session = Depends(get_db)):
+    existing = db.query(Person).filter(Person.email == item.email).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered",
+        )
+    password_hash = pwd_context.hash(item.password)
+    person = Person(
+        **item.model_dump(exclude={"password"}),
+        password_hash=password_hash,
+    )
+    db.add(person)
+    db.commit()
+    db.refresh(person)
+    return person
 
 
-
-@app.get("api/auth/me")
-def get_me(db: Session = Depends(get_db)):
+@app.get("/api/auth/me")
+def get_me(item: PersonRead, db: Session = Depends(get_db)):
 
 
 
