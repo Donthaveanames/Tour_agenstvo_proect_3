@@ -16,7 +16,7 @@ Content-Type: application/json
     "date_out": "2027-04-20",
     "places": 3,
     "price": 150000
-  }
+}
 
 
 ### Создать
@@ -146,3 +146,312 @@ GET {{base}}/api/tours?q=КИТАЙ
 
 ### Поиск без учёта регистра (смешанный)
 GET {{base}}/api/tours?q=гЕрМаНиЯ
+
+
+
+###============Новые проверки=============###
+
+@admin_email = admin@example.com
+@admin_password = change_me_please
+@user_email = ivan@example.com
+@user_password = password123
+@other_email = maria@example.com
+@other_password = password123
+
+### Регистрация нового пользователя
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "newuser@example.com",
+  "name": "Новый Пользователь",
+  "phone_number": "+79990001122",
+  "birthday": "2000-01-15",
+  "password": "secret123"
+}
+
+### Регистрация с занятым email (409)
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{user_email}}",
+  "name": "Дубликат",
+  "phone_number": "+79990001122",
+  "birthday": "2000-01-15",
+  "password": "secret123"
+}
+
+### Регистрация с коротким паролем
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "short@example.com",
+  "name": "Short",
+  "phone_number": "+79990001122",
+  "birthday": "2000-01-15",
+  "password": "123"
+}
+
+### 5. Регистрация с попыткой стать админом
+POST {{base}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "hacker@example.com",
+  "name": "Hacker",
+  "phone_number": "+79990001122",
+  "birthday": "2000-01-15",
+  "password": "secret123",
+  "is_admin": true
+}
+
+
+### Логин админа
+# @name loginAdmin
+POST {{base}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username={{admin_email}}&password={{admin_password}}
+
+
+### Логин пользователя
+# @name loginUser
+POST {{base}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username={{user_email}}&password={{user_password}}
+
+
+### Логин другого пользователя
+# @name loginOther
+POST {{base}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username={{other_email}}&password={{other_password}}
+
+
+### Логин с неверным паролем (401)
+POST {{base}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username={{user_email}}&password=wrong_password
+
+
+### 6 запросов подряд
+POST {{host}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=ratelimit@example.com&password=wrong
+
+
+### /me без токена (401)
+GET {{host}}/api/auth/me
+
+
+### 12. /me с токеном пользователя
+GET {{host}}/api/auth/me
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### 13. /me с токеном админа
+GET {{host}}/api/auth/me
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+
+### /me с подделанным токеном (401)
+GET {{host}}/api/auth/me
+Authorization: Bearer abc.def.ghi
+
+
+### Список туров (без авторизации)
+GET {{host}}/api/tours
+
+
+
+### 22. Создание тура без токена
+POST {{host}}/api/tours
+Content-Type: application/json
+
+{
+  "country": "Испания",
+  "date_in": "2027-07-01",
+  "date_out": "2027-07-15",
+  "places": 10,
+  "price": 120000
+}
+
+
+### 23. Создание тура пользователем
+# @name createTourUser
+POST {{host}}/api/tours
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "country": "Испания",
+  "date_in": "2027-07-01",
+  "date_out": "2027-07-15",
+  "places": 10,
+  "price": 120000
+}
+
+
+
+
+### 26. PUT своего тура
+PUT {{host}}/api/tours/{{createTourUser.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "country": "Испания (обновлено)",
+  "date_in": "2027-07-02",
+  "date_out": "2027-07-16",
+  "places": 12,
+  "price": 130000
+}
+
+
+### 27. PUT чужого тура пользователем (403)
+PUT {{host}}/api/tours/1
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "country": "Взлом",
+  "date_in": "2027-01-01",
+  "date_out": "2027-01-02",
+  "places": 1,
+  "price": 1
+}
+
+
+### PUT чужого тура админом (200)
+PUT {{host}}/api/tours/1
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+{
+  "country": "Китай",
+  "date_in": "2027-04-12",
+  "date_out": "2027-04-20",
+  "places": 6,
+  "price": 150000
+}
+
+
+### PATCH своего тура
+PATCH {{host}}/api/tours/{{createTourUser.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "price": 140000
+}
+
+
+### PATCH чужого тура пользователем (403)
+PATCH {{host}}/api/tours/1
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "price": 1
+}
+
+
+
+### DELETE своего тура
+DELETE {{host}}/api/tours/{{createTourUser.response.body.id}}
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### 33. DELETE чужого тура пользователем (403)
+DELETE {{host}}/api/tours/1
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### 34. DELETE чужого тура админом (204)
+DELETE {{host}}/api/tours/1
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+
+### 35. Создание брони без токена (401)
+POST {{host}}/api/tours/2/bookings
+Content-Type: application/json
+
+{
+  "customer_name": "Гость",
+  "customer_phone": "+70000000000",
+  "places": 1
+}
+
+
+### Создание брони пользователем
+# @name createBookingUser
+POST {{host}}/api/tours/2/bookings
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "customer_name": "Иван Иванов",
+  "customer_phone": "+79001234567",
+  "places": 1
+}
+
+
+### Создание брони другим пользователем
+# @name createBookingOther
+POST {{host}}/api/tours/2/bookings
+Content-Type: application/json
+Authorization: Bearer {{loginOther.response.body.access_token}}
+
+{
+  "customer_name": "Мария Петрова",
+  "customer_phone": "+79007654321",
+  "places": 1
+}
+
+
+### 38. Бронь сверх свободных мест (409)
+POST {{host}}/api/tours/2/bookings
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+{
+  "customer_name": "Иван",
+  "customer_phone": "+79001234567",
+  "places": 999
+}
+
+
+### Список броней тура владельцем тура
+GET {{host}}/api/tours/2/bookings
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+
+### Список броней тура не-владельцем (403)
+GET {{host}}/api/tours/2/bookings
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### Список броней админом (чужой тур)
+GET {{host}}/api/tours/2/bookings
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+
+### DELETE своей брони
+DELETE {{host}}/api/tours/2/bookings/{{createBookingUser.response.body.id}}
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### DELETE чужой брони пользователем (403)
+DELETE {{host}}/api/tours/2/bookings/{{createBookingOther.response.body.id}}
+Authorization: Bearer {{loginUser.response.body.access_token}}
+
+
+### DELETE чужой брони админом (204)
+DELETE {{host}}/api/tours/2/bookings/{{createBookingOther.response.body.id}}
+Authorization: Bearer {{loginAdmin.response.body.access_token}}

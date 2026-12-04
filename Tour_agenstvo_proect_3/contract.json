@@ -1,61 +1,288 @@
 {
   "base_url": "http://localhost:8000",
-  "resource": "tours",
-  "id_field": "id",
-  "missing_id": "7f3a9c2e-84b1-4d6a-9e5f-1c8d2b7a3e60",
-  "list_key": null,
-  "create": [
-    {
-      "country": "Китай",
-      "date_in": "2027-04-12",
-      "date_out": "2027-04-20",
-      "places": 13,
-      "price": 150000
+
+  "auth": {
+    "login_path": "/api/auth/login",
+    "register_path": "/api/auth/register",
+    "me_path": "/api/auth/me",
+    "admin": {
+      "username": "admin@example.com",
+      "password": "change_me_please"
     },
-    {
-      "country": "Франция",
-      "date_in": "2027-04-13",
-      "date_out": "2027-04-15",
-      "places": 20,
-      "price": 40000
-    }
-  ],
-  "update": { "places": 12 },
-  "required_field": "country",
-  "errors": [
-    {
-      "body": { "country": "" },
-      "field": "country"
+    "user": {
+      "username": "ivan@example.com",
+      "password": "password123"
     },
-    {
-      "body": { "places": -1 },
-      "field": "places"
+    "other": {
+      "username": "maria@example.com",
+      "password": "password123"
     },
-    {
-      "body": { "price": -1 },
-      "field": "price"
-    },
-    {
-      "body": { "date_in": "12-04-2027" },
-      "field": "date_in"
-    },
-    {
-      "body": { "date_out": "20/04/2027" },
-      "field": "date_out"
-    },
-    {
-      "body": {
-        "date_in": "2027-04-20",
-        "date_out": "2027-04-12"
+    "token_field": "access_token"
+  },
+
+  "resources": {
+
+    "tours": {
+      "path": "/api/tours",
+      "id_field": "id",
+      "missing_id": 999999999,
+      "list_key": null,
+      "create": [
+        {
+          "country": "Китай",
+          "date_in": "2027-04-12",
+          "date_out": "2027-04-20",
+          "places": 13,
+          "price": 150000
+        },
+        {
+          "country": "Франция",
+          "date_in": "2027-04-13",
+          "date_out": "2027-04-15",
+          "places": 20,
+          "price": 40000
+        }
+      ],
+      "update": { "places": 12 },
+      "required_field": "country",
+      "errors": [
+        {
+          "body": { "country": "" },
+          "field": "country"
+        },
+        {
+          "body": { "places": -1 },
+          "field": "places"
+        },
+        {
+          "body": { "price": -1 },
+          "field": "price"
+        },
+        {
+          "body": { "date_in": "12-04-2027" },
+          "field": "date_in"
+        },
+        {
+          "body": { "date_out": "20/04/2027" },
+          "field": "date_out"
+        },
+        {
+          "body": {
+            "date_in": "2027-04-20",
+            "date_out": "2027-04-12"
+          },
+          "field": "body"
+        }
+      ],
+      "filter": {
+        "param": "country",
+        "value": "Китай",
+        "other": "Франция"
       },
-      "field": "date_out"
+      "requires_auth": {
+        "create": true,
+        "update": true,
+        "delete": true,
+        "list": false,
+        "get": false
+      }
+    },
+
+    "bookings": {
+      "path": "/api/tours/{tour_id}/bookings",
+      "id_field": "id",
+      "missing_id": 999999999,
+      "list_key": null,
+      "parent": {
+        "resource": "tours",
+        "param": "tour_id"
+      },
+      "create": [
+        {
+          "customer_name": "Иван Иванов",
+          "customer_phone": "+79001234567",
+          "places": 2
+        }
+      ],
+      "update": null,
+      "required_field": "customer_name",
+      "errors": [
+        {
+          "body": { "customer_name": "" },
+          "field": "customer_name"
+        },
+        {
+          "body": { "customer_phone": "" },
+          "field": "customer_phone"
+        },
+        {
+          "body": { "places": 0 },
+          "field": "places"
+        },
+        {
+          "body": { "places": -1 },
+          "field": "places"
+        }
+      ],
+      "extra_cases": [
+        {
+          "name": "not_enough_places",
+          "body": {
+            "customer_name": "X",
+            "customer_phone": "+7",
+            "places": 9999
+          },
+          "expected_status": 409,
+          "expected_field": "places"
+        },
+        {
+          "name": "tour_not_found",
+          "path_override": "/api/tours/999999999/bookings",
+          "body": {
+            "customer_name": "X",
+            "customer_phone": "+7",
+            "places": 1
+          },
+          "expected_status": 404
+        }
+      ],
+      "requires_auth": {
+        "create": true,
+        "delete": true,
+        "list": true
+      }
+    }
+  },
+
+  "auth_cases": [
+    {
+      "name": "me_without_token",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "expected_status": 401
+    },
+    {
+      "name": "me_with_valid_token",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "auth": "user",
+      "expected_status": 200
+    },
+    {
+      "name": "me_with_fake_token",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "headers": { "Authorization": "Bearer abc.def.ghi" },
+      "expected_status": 401
+    },
+    {
+      "name": "login_wrong_password",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "form": {
+        "username": "ivan@example.com",
+        "password": "wrong"
+      },
+      "expected_status": 401
+    },
+    {
+      "name": "register_duplicate_email",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "json": {
+        "email": "ivan@example.com",
+        "name": "Dup",
+        "phone_number": "+70000000000",
+        "birthday": "2000-01-01",
+        "password": "secret123"
+      },
+      "expected_status": 409
+    },
+    {
+      "name": "register_short_password",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "json": {
+        "email": "short@example.com",
+        "name": "Short",
+        "phone_number": "+70000000000",
+        "birthday": "2000-01-01",
+        "password": "123"
+      },
+      "expected_status": 400,
+      "expected_field": "password"
+    },
+    {
+      "name": "register_is_admin_ignored",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "json": {
+        "email": "hacker@example.com",
+        "name": "Hacker",
+        "phone_number": "+70000000000",
+        "birthday": "2000-01-01",
+        "password": "secret123",
+        "is_admin": true
+      },
+      "expected_status": 201,
+      "assert_json": { "is_admin": false }
     }
   ],
-  "filter": {
-    "param": "country",
-    "value": "Китай",
-    "other": "Франция"
+
+  "access_cases": [
+    {
+      "name": "user_cannot_update_foreign_tour",
+      "method": "PATCH",
+      "path": "/api/tours/1",
+      "auth": "user",
+      "json": { "price": 1 },
+      "expected_status": 403
+    },
+    {
+      "name": "admin_can_update_any_tour",
+      "method": "PATCH",
+      "path": "/api/tours/1",
+      "auth": "admin",
+      "json": { "price": 150000 },
+      "expected_status": 200
+    },
+    {
+      "name": "user_cannot_delete_foreign_tour",
+      "method": "DELETE",
+      "path": "/api/tours/1",
+      "auth": "user",
+      "expected_status": 403
+    },
+    {
+      "name": "user_cannot_view_foreign_bookings",
+      "method": "GET",
+      "path": "/api/tours/1/bookings",
+      "auth": "user",
+      "expected_status": 403
+    },
+    {
+      "name": "admin_can_view_any_bookings",
+      "method": "GET",
+      "path": "/api/tours/1/bookings",
+      "auth": "admin",
+      "expected_status": 200
+    }
+  ],
+
+  "rate_limit": {
+    "path": "/api/auth/login",
+    "method": "POST",
+    "form": {
+      "username": "ratelimit@example.com",
+      "password": "wrong"
+    },
+    "attempts": 6,
+    "expected_status_on_last": 429
+  },
+
+  "health": {
+    "path": "/health",
+    "expected_status": 200,
+    "expected_json": { "status": "ok" }
   }
-
 }
-

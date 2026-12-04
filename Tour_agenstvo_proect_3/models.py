@@ -57,3 +57,5 @@ class Person(Base):
 
     tours: Mapped[list["Tour"]] = relationship(back_populates="owner")
     bookings: Mapped[list["Booking"]] = relationship(back_populates="person")
+
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default="false")

@@ -19,6 +19,10 @@ from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
 from database import engine, Base, SessionLocal, get_db
 from models import Tour, Booking, Person
 from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, BookingUpdate, PersonCreate, PersonRead
@@ -28,6 +32,13 @@ app = FastAPI(title="Tours", version="2.0.0",)
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+limiter = Limiter(
+    key_func=get_remote_address,
+    headers_enabler=True,
+    )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 @app.get("/health", status_code=200)
 def health():
@@ -55,6 +66,8 @@ def check_get_tour(db: Session, tour_id: int) -> Tour:
 #========================#
 
 def ensure_owner(obj, user: Person) -> None:
+    if user.is_admin:
+        return
     if obj.owner_id != user.id:
         raise HTTPException(
             status_code=403,
@@ -62,6 +75,8 @@ def ensure_owner(obj, user: Person) -> None:
         )
 
 def ensure_booking_owner(booking, user: Person) -> None:
+    if user.is_admin:
+        return
     if booking.person_id is None or booking.person_id != user.id:
         raise HTTPException(
             status_code=403, 
@@ -227,7 +242,7 @@ def get_bookings_list(
     current_user: Person = Depends(get_current_user),
 ):
     tour = check_get_tour(db, id)
-    if tour.owner_id != current_user.id:
+    if tour.owner_id != current_user.id and not current_user.is_admin:
         raise HTTPException(403, "Only the tour owner can view bookings")
     return (
         db.query(Booking)
@@ -277,7 +292,9 @@ def get_me(current_user: Person = Depends(get_current_user)):
     return current_user
 
 @app.post("/api/auth/login")
+@limiter.limit("5/minute")
 def login(
+    request: Request,
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
