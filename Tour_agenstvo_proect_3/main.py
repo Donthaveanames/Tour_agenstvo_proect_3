@@ -173,7 +173,23 @@ def booking_delete(id: int, b_id: int, db: Session = Depends(get_db)) -> None:
     db.delete(booking)
     db.commit()
 
+###=============Auth================###
 
+@app.post("api/auth/register", status_code=201)
+def create_person():
+
+
+
+@app.get("api/auth/me")
+def get_me(db: Session = Depends(get_db)):
+
+
+
+
+
+
+
+###=============JSON_Error================###
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc: RequestValidationError):

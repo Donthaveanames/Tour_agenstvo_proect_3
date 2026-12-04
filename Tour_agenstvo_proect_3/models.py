@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from sqlalchemy import String, Date, Integer, Float, DateTime, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from typing import Optional
 
 from database import Base
 
@@ -19,6 +20,9 @@ class Tour(Base):
         back_populates="tour", cascade="all, delete-orphan"
     )
 
+    owner_id: Mapped[int] = mapped_column(ForeignKey("persons.id"), index=True)
+    owner: Mapped["Person"] = relationship(back_populates="tours")
+
 
 class Booking(Base):
     __tablename__ = "bookings"
@@ -32,3 +36,24 @@ class Booking(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     tour: Mapped["Tour"] = relationship(back_populates="bookings")
+
+    person_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("persons.id"), nullable=True, index=True
+    )
+    person: Mapped[Optional["Person"]] = relationship(back_populates="bookings")
+
+
+
+
+class Person(Base):
+    __tablename__ = "persons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(unique=True, index=True)
+    name: Mapped[str]
+    phone_number: Mapped[str]
+    birthday: Mapped[date]
+    password_hash: Mapped[str]
+
+    tours: Mapped[list["Tour"]] = relationship(back_populates="owner")
+    bookings: Mapped[list["Booking"]] = relationship(back_populates="person")
