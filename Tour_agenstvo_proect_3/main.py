@@ -2,6 +2,11 @@
 from fastapi import FastAPI, HTTPException, Request, Depends
 import time
 
+#vremeno
+from jose import jwt, JWTError
+import os
+from datetime import datetime, timedelta, timezone
+
 from passlib.context import CryptContext
 
 from sqlalchemy.orm import Session
@@ -12,7 +17,7 @@ from datetime import date
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 
 from database import engine, Base, SessionLocal, get_db
 from models import Tour, Booking, Person
@@ -21,7 +26,6 @@ from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, B
 
 app = FastAPI(title="Tours", version="2.0.0",)
 
-security = HTTPBasic()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
@@ -64,18 +68,37 @@ def ensure_booking_owner(booking, user: Person) -> None:
             detail="You can modify only your own bookings",
             )
 
+oauth2_cheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+SECRET_KEY = os.environ["JWT_SECRET"]
+ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "30"))
+
 def get_current_user(
-    credentials: HTTPBasicCredentials = Depends(security),
+    token: str = Depends(oauth2_cheme),
     db: Session = Depends(get_db),
 ) -> Person:
-    user = db.query(Person).filter(Person.email == credentials.username).first()
-    if user is None or not pwd_context.verify(credentials.password, user.password_hash):
-        raise HTTPException(
-            status_code=401,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Basic"},
-        )
+    credentials_exc = HTTPException(
+        status_code=401,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload["sub"])
+    except (JWTError, KeyError, ValueError):
+        raise credentials_exc
+
+    user = db.get(Person, user_id)
+    if user is None:
+        raise credentials_exc
     return user
+
+
+def create_access_token(data: dict) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode["exp"] = expire
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 #========================#
 
@@ -253,7 +276,20 @@ def create_person(item: PersonCreate, db: Session = Depends(get_db)):
 def get_me(current_user: Person = Depends(get_current_user)):
     return current_user
 
-
+@app.post("/api/auth/login")
+def login(
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+):
+    user = db.query(Person).filter(Person.email == form.username).first()
+    if user is None or not pwd_context.verify(form.password, user.password_hash):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = create_access_token({"sub": str(user.id)})
+    return {"access_token": token, "token_type": "bearer"}
 
 
 
