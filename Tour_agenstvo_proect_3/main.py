@@ -12,13 +12,16 @@ from datetime import date
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.encoders import jsonable_encoder
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from database import engine, Base, SessionLocal, get_db
 from models import Tour, Booking, Person
 from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, BookingUpdate, PersonCreate, PersonRead
+#from auth import ensure_owner
 
 app = FastAPI(title="Tours", version="2.0.0",)
 
+security = HTTPBasic()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
@@ -45,10 +48,40 @@ def check_get_tour(db: Session, tour_id: int) -> Tour:
     return tour
 
 
+#========================#
 
-@app.post("/api/tours", status_code=201)
-def create_tour(item: TourCreate, db: Session = Depends(get_db)):
-    tour = Tour(**item.model_dump())
+def ensure_owner(obj, user: Person) -> None:
+    if obj.owner_id != user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can modify only your own records",
+        )
+
+def ensure_booking_owner(booking, user: Person) -> None:
+    if booking.person_id is None or booking.person_id != user.id:
+        raise HTTPException(
+            status_code=403, 
+            detail="You can modify only your own bookings",
+            )
+
+def get_current_user(
+    credentials: HTTPBasicCredentials = Depends(security),
+    db: Session = Depends(get_db),
+) -> Person:
+    user = db.query(Person).filter(Person.email == credentials.username).first()
+    if user is None or not pwd_context.verify(credentials.password, user.password_hash):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return user
+
+#========================#
+
+@app.post("/api/tours", status_code=201, response_model=TourRead)
+def create_tour(item: TourCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
+    tour = Tour(**item.model_dump(),  owner_id=current_user.id)
     db.add(tour)
     db.commit()
     db.refresh(tour)
@@ -98,20 +131,23 @@ def tours_list(
 def get_tour(id: int, db: Session = Depends(get_db)):
     return check_get_tour(db, id)
 
-@app.put("/api/tours/{id}")
-def tour_full_update(item: TourCreate, id: int, db: Session = Depends(get_db)):
+@app.put("/api/tours/{id}", response_model=TourRead)
+def tour_full_update(item: TourCreate, id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
     tour = check_get_tour(db, id)
+    ensure_owner(tour, current_user)
 
     for field, value in item.model_dump().items():
         setattr(tour, field, value)
-    
+   
+
     db.commit()
     db.refresh(tour)
     return tour
 
-@app.patch("/api/tours/{id}")
-def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db)):
+@app.patch("/api/tours/{id}", response_model=TourRead)
+def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
     tour = check_get_tour(db, id)
+    ensure_owner(tour, current_user)
     
     for field, value in item.model_dump(exclude_unset=True).items():
         setattr(tour, field, value)
@@ -129,8 +165,11 @@ def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db)):
 
 
 @app.delete("/api/tours/{id}", status_code=204)
-def delete_tour(id: int, db: Session = Depends(get_db)) -> None:
+def delete_tour(id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)) -> None:
     tour = check_get_tour(db, id)
+
+    ensure_owner(tour, current_user)
+
     db.delete(tour)
     db.commit()
 
@@ -138,7 +177,7 @@ def delete_tour(id: int, db: Session = Depends(get_db)) -> None:
 ###=============Booking================###
 
 @app.post("/api/tours/{id}/bookings", status_code=201, response_model=BookingRead)
-def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db)):
+def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
     tour = check_get_tour(db, id)
     booked = (
         db.query(func.coalesce(func.sum(Booking.places), 0))
@@ -151,7 +190,7 @@ def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db)):
             detail={"error": "Not enough places", "field": "places"},
         )
 
-    booking = Booking(tour_id=id, **item.model_dump())
+    booking = Booking(tour_id=id, person_id=current_user.id, **item.model_dump())
     db.add(booking)
     db.commit()
     db.refresh(booking)
@@ -159,8 +198,14 @@ def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db)):
 
 
 @app.get("/api/tours/{id}/bookings", response_model=list[BookingRead])
-def get_bookings_list(id: int, db: Session = Depends(get_db)):
+def get_bookings_list(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: Person = Depends(get_current_user),
+):
     tour = check_get_tour(db, id)
+    if tour.owner_id != current_user.id:
+        raise HTTPException(403, "Only the tour owner can view bookings")
     return (
         db.query(Booking)
         .filter(Booking.tour_id == id)
@@ -170,19 +215,22 @@ def get_bookings_list(id: int, db: Session = Depends(get_db)):
 
 
 @app.delete("/api/tours/{id}/bookings/{b_id}", status_code=204)
-def booking_delete(id: int, b_id: int, db: Session = Depends(get_db)) -> None:
+def booking_delete(id: int, b_id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)) -> None:
     booking = db.get(Booking, b_id)
     if booking is None or booking.tour_id != id:
         raise HTTPException(
             status_code=404, 
             detail={"error":"Booking not found"}
             )
+
+    ensure_booking_owner(booking, current_user)
+
     db.delete(booking)
     db.commit()
 
 ###=============Auth================###
 
-@app.post("/api/auth/register", esponse_model=PersonRead, status_code=201)
+@app.post("/api/auth/register", response_model=PersonRead, status_code=201)
 def create_person(item: PersonCreate, db: Session = Depends(get_db)):
     existing = db.query(Person).filter(Person.email == item.email).first()
     if existing:
@@ -201,9 +249,9 @@ def create_person(item: PersonCreate, db: Session = Depends(get_db)):
     return person
 
 
-@app.get("/api/auth/me")
-def get_me(item: PersonRead, db: Session = Depends(get_db)):
-
+@app.get("/api/auth/me", response_model=PersonRead)
+def get_me(current_user: Person = Depends(get_current_user)):
+    return current_user
 
 
 
