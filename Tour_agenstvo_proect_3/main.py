@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, HTTPException, Request, Depends, status
+from fastapi import FastAPI, HTTPException, Request, Depends
 import time
 
 from passlib.context import CryptContext
@@ -173,7 +173,10 @@ def get_bookings_list(id: int, db: Session = Depends(get_db)):
 def booking_delete(id: int, b_id: int, db: Session = Depends(get_db)) -> None:
     booking = db.get(Booking, b_id)
     if booking is None or booking.tour_id != id:
-        raise HTTPException(404, "Booking not found")
+        raise HTTPException(
+            status_code=404, 
+            detail={"error":"Booking not found"}
+            )
     db.delete(booking)
     db.commit()
 
@@ -184,9 +187,9 @@ def create_person(item: PersonCreate, db: Session = Depends(get_db)):
     existing = db.query(Person).filter(Person.email == item.email).first()
     if existing:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        )
+            status_code=409, 
+            detail={"error":"Email already registered"}
+            )
     password_hash = pwd_context.hash(item.password)
     person = Person(
         **item.model_dump(exclude={"password"}),
