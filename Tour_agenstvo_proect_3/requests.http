@@ -158,6 +158,7 @@ GET {{base}}/api/tours?q=гЕрМаНиЯ
 @other_email = maria@example.com
 @other_password = password123
 
+
 ### Регистрация нового пользователя
 POST {{base}}/api/auth/register
 Content-Type: application/json
@@ -169,6 +170,7 @@ Content-Type: application/json
   "birthday": "2000-01-15",
   "password": "secret123"
 }
+
 
 ### Регистрация с занятым email (409)
 POST {{base}}/api/auth/register
@@ -182,7 +184,8 @@ Content-Type: application/json
   "password": "secret123"
 }
 
-### Регистрация с коротким паролем
+
+### Регистрация с коротким паролем (400)
 POST {{base}}/api/auth/register
 Content-Type: application/json
 
@@ -194,7 +197,8 @@ Content-Type: application/json
   "password": "123"
 }
 
-### 5. Регистрация с попыткой стать админом
+
+### Регистрация с попыткой стать админом (201, is_admin: false)
 POST {{base}}/api/auth/register
 Content-Type: application/json
 
@@ -239,39 +243,58 @@ Content-Type: application/x-www-form-urlencoded
 username={{user_email}}&password=wrong_password
 
 
-### 6 запросов подряд
-POST {{host}}/api/auth/login
+### Rate limit (выполнить 6 раз подряд → 6-й даст 429)
+POST {{base}}/api/auth/login
 Content-Type: application/x-www-form-urlencoded
 
 username=ratelimit@example.com&password=wrong
 
 
 ### /me без токена (401)
-GET {{host}}/api/auth/me
+GET {{base}}/api/auth/me
 
 
-### 12. /me с токеном пользователя
-GET {{host}}/api/auth/me
-Authorization: Bearer {{loginUser.response.body.access_token}}
+### /me с токеном пользователя (200)
+GET {{base}}/api/auth/me
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
-### 13. /me с токеном админа
-GET {{host}}/api/auth/me
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+### /me с токеном админа (200)
+GET {{base}}/api/auth/me
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
 ### /me с подделанным токеном (401)
-GET {{host}}/api/auth/me
+GET {{base}}/api/auth/me
 Authorization: Bearer abc.def.ghi
 
 
 ### Список туров (без авторизации)
-GET {{host}}/api/tours
+GET {{base}}/api/tours
 
 
+### Список туров с фильтром по стране
+GET {{base}}/api/tours?country=Китай
 
-### 22. Создание тура без токена
-POST {{host}}/api/tours
+
+### Список туров с поиском по q
+GET {{base}}/api/tours?q=Фран
+
+
+### Список туров с неизвестным фильтром (400)
+GET {{base}}/api/tours?unknown_field=1
+
+
+### Один тур по id
+GET {{base}}/api/tours/1
+
+
+### Несуществующий тур (404)
+GET {{base}}/api/tours/999999999
+
+
+### Создание тура без токена (401)
+POST {{base}}/api/tours
 Content-Type: application/json
 
 {
@@ -283,11 +306,11 @@ Content-Type: application/json
 }
 
 
-### 23. Создание тура пользователем
+###  Создание тура пользователем (201)
 # @name createTourUser
-POST {{host}}/api/tours
+POST {{base}}/api/tours
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "country": "Испания",
@@ -298,12 +321,38 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 }
 
 
-
-
-### 26. PUT своего тура
-PUT {{host}}/api/tours/{{createTourUser.response.body.id}}
+### Создание тура с неверными датами (400)
+POST {{base}}/api/tours
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
+
+{
+  "country": "Испания",
+  "date_in": "2027-07-15",
+  "date_out": "2027-07-01",
+  "places": 10,
+  "price": 120000
+}
+
+
+### Создание тура с places=0 (400)
+POST {{base}}/api/tours
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
+
+{
+  "country": "Испания",
+  "date_in": "2027-07-01",
+  "date_out": "2027-07-15",
+  "places": 0,
+  "price": 120000
+}
+
+
+### PUT своего тура (200)
+PUT {{base}}/api/tours/{{createTourUser.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "country": "Испания (обновлено)",
@@ -314,10 +363,10 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 }
 
 
-### 27. PUT чужого тура пользователем (403)
-PUT {{host}}/api/tours/1
+### PUT чужого тура пользователем (403)
+PUT {{base}}/api/tours/1
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "country": "Взлом",
@@ -329,9 +378,9 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 
 
 ### PUT чужого тура админом (200)
-PUT {{host}}/api/tours/1
+PUT {{base}}/api/tours/1
 Content-Type: application/json
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 {
   "country": "Китай",
@@ -342,10 +391,10 @@ Authorization: Bearer {{loginAdmin.response.body.access_token}}
 }
 
 
-### PATCH своего тура
-PATCH {{host}}/api/tours/{{createTourUser.response.body.id}}
+### PATCH своего тура (200)
+PATCH {{base}}/api/tours/{{createTourUser.response.body.$.id}}
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "price": 140000
@@ -353,33 +402,43 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 
 
 ### PATCH чужого тура пользователем (403)
-PATCH {{host}}/api/tours/1
+PATCH {{base}}/api/tours/1
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "price": 1
 }
 
 
+### PATCH с неверными датами (400)
+PATCH {{base}}/api/tours/{{createTourUser.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
-### DELETE своего тура
-DELETE {{host}}/api/tours/{{createTourUser.response.body.id}}
-Authorization: Bearer {{loginUser.response.body.access_token}}
-
-
-### 33. DELETE чужого тура пользователем (403)
-DELETE {{host}}/api/tours/1
-Authorization: Bearer {{loginUser.response.body.access_token}}
-
-
-### 34. DELETE чужого тура админом (204)
-DELETE {{host}}/api/tours/1
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+{
+  "date_in": "2027-12-01",
+  "date_out": "2027-01-01"
+}
 
 
-### 35. Создание брони без токена (401)
-POST {{host}}/api/tours/2/bookings
+### DELETE своего тура (204)
+DELETE {{base}}/api/tours/{{createTourUser.response.body.$.id}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
+
+
+### DELETE чужого тура пользователем (403)
+DELETE {{base}}/api/tours/1
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
+
+
+### DELETE чужого тура админом (204)
+DELETE {{base}}/api/tours/1
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
+
+
+### Создание брони без токена (401)
+POST {{base}}/api/tours/2/bookings
 Content-Type: application/json
 
 {
@@ -389,11 +448,11 @@ Content-Type: application/json
 }
 
 
-### Создание брони пользователем
+### Создание брони пользователем (201)
 # @name createBookingUser
-POST {{host}}/api/tours/2/bookings
+POST {{base}}/api/tours/2/bookings
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "customer_name": "Иван Иванов",
@@ -402,11 +461,11 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 }
 
 
-### Создание брони другим пользователем
+### Создание брони другим пользователем (201)
 # @name createBookingOther
-POST {{host}}/api/tours/2/bookings
+POST {{base}}/api/tours/2/bookings
 Content-Type: application/json
-Authorization: Bearer {{loginOther.response.body.access_token}}
+Authorization: Bearer {{loginOther.response.body.$.access_token}}
 
 {
   "customer_name": "Мария Петрова",
@@ -415,10 +474,10 @@ Authorization: Bearer {{loginOther.response.body.access_token}}
 }
 
 
-### 38. Бронь сверх свободных мест (409)
-POST {{host}}/api/tours/2/bookings
+### Бронь сверх свободных мест (409)
+POST {{base}}/api/tours/2/bookings
 Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.access_token}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 {
   "customer_name": "Иван",
@@ -427,31 +486,31 @@ Authorization: Bearer {{loginUser.response.body.access_token}}
 }
 
 
-### Список броней тура владельцем тура
-GET {{host}}/api/tours/2/bookings
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+### Список броней тура владельцем тура (200)
+GET {{base}}/api/tours/2/bookings
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
 ### Список броней тура не-владельцем (403)
-GET {{host}}/api/tours/2/bookings
-Authorization: Bearer {{loginUser.response.body.access_token}}
+GET {{base}}/api/tours/2/bookings
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
-### Список броней админом (чужой тур)
-GET {{host}}/api/tours/2/bookings
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+### Список броней админом (чужой тур) (200)
+GET {{base}}/api/tours/2/bookings
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
-### DELETE своей брони
-DELETE {{host}}/api/tours/2/bookings/{{createBookingUser.response.body.id}}
-Authorization: Bearer {{loginUser.response.body.access_token}}
+### DELETE своей брони (204)
+DELETE {{base}}/api/tours/2/bookings/{{createBookingUser.response.body.$.id}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужой брони пользователем (403)
-DELETE {{host}}/api/tours/2/bookings/{{createBookingOther.response.body.id}}
-Authorization: Bearer {{loginUser.response.body.access_token}}
+DELETE {{base}}/api/tours/2/bookings/{{createBookingOther.response.body.$.id}}
+Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужой брони админом (204)
-DELETE {{host}}/api/tours/2/bookings/{{createBookingOther.response.body.id}}
-Authorization: Bearer {{loginAdmin.response.body.access_token}}
+DELETE {{base}}/api/tours/2/bookings/{{createBookingOther.response.body.$.id}}
+Authorization: Bearer {{loginAdmin.response.body.$.access_token}}

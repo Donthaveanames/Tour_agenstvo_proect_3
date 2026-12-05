@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi import FastAPI, HTTPException, Request, Depends,  Response
 import time
 
 #vremeno
@@ -34,7 +34,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 limiter = Limiter(
     key_func=get_remote_address,
-    headers_enabler=True,
+    headers_enabled=True,
     )
 
 app.state.limiter = limiter
@@ -295,6 +295,7 @@ def get_me(current_user: Person = Depends(get_current_user)):
 @limiter.limit("5/minute")
 def login(
     request: Request,
+    response: Response,
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
