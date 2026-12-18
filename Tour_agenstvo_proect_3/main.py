@@ -31,7 +31,7 @@ from models import Tour, Booking, Person
 from base import TourCreate, TourUpdate, TourRead, BookingCreate, BookingRead, BookingUpdate, PersonCreate, PersonRead
 #from auth import ensure_owner
 
-app = FastAPI(title="Tours", version="2.0.0",)
+app = FastAPI(title="Tours", version="3.0.0",)
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
