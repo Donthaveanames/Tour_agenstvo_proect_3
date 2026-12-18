@@ -3,7 +3,6 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, model_validator, ConfigDict
 from typing import Optional
 
-
 class TourCreate(BaseModel):
     country: str
     date_in: date
@@ -38,7 +37,7 @@ class BookingCreate(BaseModel):
     customer_name: str = Field(min_length=1)
     customer_phone: str = Field(min_length=1)
     places: int = Field(gt=0)
-    tour_id: int = Field(gt=0) #берем тур
+    ###tour_id: int = Field(gt=0)
 
 class BookingUpdate(BaseModel):
     customer_name: Optional[str] =  Field(default=None, min_length=1)

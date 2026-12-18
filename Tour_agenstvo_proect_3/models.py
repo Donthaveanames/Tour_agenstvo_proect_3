@@ -44,7 +44,6 @@ class Booking(Base):
 
 
 
-
 class Person(Base):
     __tablename__ = "persons"
 

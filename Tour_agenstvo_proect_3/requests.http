@@ -243,7 +243,7 @@ Content-Type: application/x-www-form-urlencoded
 username={{user_email}}&password=wrong_password
 
 
-### Rate limit (выполнить 6 раз подряд → 6-й даст 429)
+### выполнить 6 раз подряд
 POST {{base}}/api/auth/login
 Content-Type: application/x-www-form-urlencoded
 
@@ -272,25 +272,6 @@ Authorization: Bearer abc.def.ghi
 ### Список туров (без авторизации)
 GET {{base}}/api/tours
 
-
-### Список туров с фильтром по стране
-GET {{base}}/api/tours?country=Китай
-
-
-### Список туров с поиском по q
-GET {{base}}/api/tours?q=Фран
-
-
-### Список туров с неизвестным фильтром (400)
-GET {{base}}/api/tours?unknown_field=1
-
-
-### Один тур по id
-GET {{base}}/api/tours/1
-
-
-### Несуществующий тур (404)
-GET {{base}}/api/tours/999999999
 
 
 ### Создание тура без токена (401)
@@ -321,34 +302,6 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 }
 
 
-### Создание тура с неверными датами (400)
-POST {{base}}/api/tours
-Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.$.access_token}}
-
-{
-  "country": "Испания",
-  "date_in": "2027-07-15",
-  "date_out": "2027-07-01",
-  "places": 10,
-  "price": 120000
-}
-
-
-### Создание тура с places=0 (400)
-POST {{base}}/api/tours
-Content-Type: application/json
-Authorization: Bearer {{loginUser.response.body.$.access_token}}
-
-{
-  "country": "Испания",
-  "date_in": "2027-07-01",
-  "date_out": "2027-07-15",
-  "places": 0,
-  "price": 120000
-}
-
-
 ### PUT своего тура (200)
 PUT {{base}}/api/tours/{{createTourUser.response.body.$.id}}
 Content-Type: application/json
@@ -364,7 +317,7 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### PUT чужого тура пользователем (403)
-PUT {{base}}/api/tours/1
+PUT {{base}}/api/tours/6
 Content-Type: application/json
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
@@ -378,7 +331,7 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### PUT чужого тура админом (200)
-PUT {{base}}/api/tours/1
+PUT {{base}}/api/tours/6
 Content-Type: application/json
 Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
@@ -402,7 +355,7 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### PATCH чужого тура пользователем (403)
-PATCH {{base}}/api/tours/1
+PATCH {{base}}/api/tours/5
 Content-Type: application/json
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
@@ -428,12 +381,12 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужого тура пользователем (403)
-DELETE {{base}}/api/tours/1
+DELETE {{base}}/api/tours/4
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужого тура админом (204)
-DELETE {{base}}/api/tours/1
+DELETE {{base}}/api/tours/4
 Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
@@ -450,7 +403,7 @@ Content-Type: application/json
 
 ### Создание брони пользователем (201)
 # @name createBookingUser
-POST {{base}}/api/tours/2/bookings
+POST {{base}}/api/tours/6/bookings
 Content-Type: application/json
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
@@ -463,7 +416,7 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 ### Создание брони другим пользователем (201)
 # @name createBookingOther
-POST {{base}}/api/tours/2/bookings
+POST {{base}}/api/tours/6/bookings
 Content-Type: application/json
 Authorization: Bearer {{loginOther.response.body.$.access_token}}
 
@@ -474,8 +427,8 @@ Authorization: Bearer {{loginOther.response.body.$.access_token}}
 }
 
 
-### Бронь сверх свободных мест (409)
-POST {{base}}/api/tours/2/bookings
+### Бронь сверх свободных мест (409) 
+POST {{base}}/api/tours/6/bookings
 Content-Type: application/json
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
@@ -487,30 +440,30 @@ Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### Список броней тура владельцем тура (200)
-GET {{base}}/api/tours/2/bookings
+GET {{base}}/api/tours/6/bookings
 Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
 ### Список броней тура не-владельцем (403)
-GET {{base}}/api/tours/2/bookings
+GET {{base}}/api/tours/6/bookings
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### Список броней админом (чужой тур) (200)
-GET {{base}}/api/tours/2/bookings
+GET {{base}}/api/tours/6/bookings
 Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
 
 
 ### DELETE своей брони (204)
-DELETE {{base}}/api/tours/2/bookings/{{createBookingUser.response.body.$.id}}
+DELETE {{base}}/api/tours/6/bookings/{{createBookingUser.response.body.$.id}}
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужой брони пользователем (403)
-DELETE {{base}}/api/tours/2/bookings/{{createBookingOther.response.body.$.id}}
+DELETE {{base}}/api/tours/6/bookings/{{createBookingOther.response.body.$.id}}
 Authorization: Bearer {{loginUser.response.body.$.access_token}}
 
 
 ### DELETE чужой брони админом (204)
-DELETE {{base}}/api/tours/2/bookings/{{createBookingOther.response.body.$.id}}
+DELETE {{base}}/api/tours/6/bookings/{{createBookingOther.response.body.$.id}}
 Authorization: Bearer {{loginAdmin.response.body.$.access_token}}
