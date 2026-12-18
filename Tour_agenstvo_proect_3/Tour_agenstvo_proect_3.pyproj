@@ -40,6 +40,9 @@
     <Content Include="alembic.ini" />
     <Content Include="alembic\README" />
     <Content Include="alembic\script.py.mako" />
+    <Content Include="client\app.js" />
+    <Content Include="client\index.html" />
+    <Content Include="client\style.css" />
     <Content Include="contract.json" />
     <Content Include="README.md" />
     <Content Include="requests.http" />
@@ -59,6 +62,7 @@
   <ItemGroup>
     <Folder Include="alembic\" />
     <Folder Include="alembic\versions\" />
+    <Folder Include="client\" />
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)\Python Tools\Microsoft.PythonTools.targets" />
   <!-- Uncomment the CoreCompile target to enable the Build command in

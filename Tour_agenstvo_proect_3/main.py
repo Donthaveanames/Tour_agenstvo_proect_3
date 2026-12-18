@@ -2,6 +2,9 @@
 from fastapi import FastAPI, HTTPException, Request, Depends,  Response
 import time
 
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
 #vremeno
 from jose import jwt, JWTError
 import os
@@ -50,10 +53,20 @@ async def log_requests(request: Request, call_next):
     start = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - start) * 1000
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    if request.url.path == "/" or request.url.path.endswith(".html"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self'; "
+            "connect-src 'self'; "
+            "frame-ancestors 'none'"
+        )
+
     print(f"{request.method} {request.url.path} "
           f"{response.status_code} {elapsed_ms:.1f}ms")
     return response
-
 
 
 def check_get_tour(db: Session, tour_id: int) -> Tour:
@@ -83,22 +96,53 @@ def ensure_booking_owner(booking, user: Person) -> None:
             detail="You can modify only your own bookings",
             )
 
+
+import secrets
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+
+COOKIE_NAME = "access_token"
+CSRF_COOKIE_NAME = "csrf_token"
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
 oauth2_cheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 SECRET_KEY = os.environ["JWT_SECRET"]
 ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "30"))
 
+def verify_csrf(request: Request) -> None:
+    if request.method in SAFE_METHODS:
+        return
+    if not request.cookies.get(COOKIE_NAME):
+        return
+    csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME)
+    csrf_header = request.headers.get("X-CSRF-Token")
+    if (
+        not csrf_cookie
+        or not csrf_header
+        or not secrets.compare_digest(csrf_cookie, csrf_header)
+    ):
+        raise HTTPException(status_code=403, detail="CSRF token missing or invalid")
+
+
+
 def get_current_user(
-    token: str = Depends(oauth2_cheme),
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> Person:
+    raw_token = token or request.cookies.get(COOKIE_NAME)
     credentials_exc = HTTPException(
         status_code=401,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    if not raw_token:
+        raise credentials_exc
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(raw_token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = int(payload["sub"])
     except (JWTError, KeyError, ValueError):
         raise credentials_exc
@@ -118,7 +162,7 @@ def create_access_token(data: dict) -> str:
 #========================#
 
 @app.post("/api/tours", status_code=201, response_model=TourRead)
-def create_tour(item: TourCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
+def create_tour(item: TourCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)):
     tour = Tour(**item.model_dump(),  owner_id=current_user.id)
     db.add(tour)
     db.commit()
@@ -170,7 +214,7 @@ def get_tour(id: int, db: Session = Depends(get_db)):
     return check_get_tour(db, id)
 
 @app.put("/api/tours/{id}", response_model=TourRead)
-def tour_full_update(item: TourCreate, id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
+def tour_full_update(item: TourCreate, id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)):
     tour = check_get_tour(db, id)
     ensure_owner(tour, current_user)
 
@@ -183,7 +227,7 @@ def tour_full_update(item: TourCreate, id: int, db: Session = Depends(get_db), c
     return tour
 
 @app.patch("/api/tours/{id}", response_model=TourRead)
-def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
+def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)):
     tour = check_get_tour(db, id)
     ensure_owner(tour, current_user)
     
@@ -203,7 +247,7 @@ def tour_update(id: int, item: TourUpdate, db: Session = Depends(get_db), curren
 
 
 @app.delete("/api/tours/{id}", status_code=204)
-def delete_tour(id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)) -> None:
+def delete_tour(id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)) -> None:
     tour = check_get_tour(db, id)
 
     ensure_owner(tour, current_user)
@@ -215,7 +259,7 @@ def delete_tour(id: int, db: Session = Depends(get_db), current_user: Person = D
 ###=============Booking================###
 
 @app.post("/api/tours/{id}/bookings", status_code=201, response_model=BookingRead)
-def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)):
+def booking_create(id: int, item: BookingCreate, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)):
     tour = check_get_tour(db, id)
     booked = (
         db.query(func.coalesce(func.sum(Booking.places), 0))
@@ -253,7 +297,7 @@ def get_bookings_list(
 
 
 @app.delete("/api/tours/{id}/bookings/{b_id}", status_code=204)
-def booking_delete(id: int, b_id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user)) -> None:
+def booking_delete(id: int, b_id: int, db: Session = Depends(get_db), current_user: Person = Depends(get_current_user), _: None = Depends(verify_csrf)) -> None:
     booking = db.get(Booking, b_id)
     if booking is None or booking.tour_id != id:
         raise HTTPException(
@@ -307,9 +351,32 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = create_access_token({"sub": str(user.id)})
-    return {"access_token": token, "token_type": "bearer"}
+    csrf_token = secrets.token_urlsafe(32)
 
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        httponly=False,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        path="/",
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+    return {"access_token": token, "token_type": "bearer", "csrf_token": csrf_token}
 
+@app.post("/api/auth/logout", status_code=204)
+def logout(response: Response):
+    response.delete_cookie(COOKIE_NAME, path="/")
+    response.delete_cookie(CSRF_COOKIE_NAME, path="/")
 
 
 ###=============JSON_Error================###
@@ -327,3 +394,12 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     else:
         message = first.get("msg", "Validation error")
     return JSONResponse(status_code=400, content={"error": message, "field": field})
+
+
+##==============Client==================###
+
+app.mount("/static", StaticFiles(directory="client"), name="static")
+
+@app.get("/")
+def index():
+    return FileResponse("client/index.html")

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Туры</title>
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <h1>Туры</h1>
+            <span id="auth-state" class="badge">Не авторизован</span>
+        </header>
+
+        <div id="status" class="status" role="alert" aria-live="polite"></div>
+
+        <section class="panel">
+            <h2>Вход</h2>
+            <form id="login-form" class="row">
+                <input name="username" type="email" placeholder="Email" required />
+                <input name="password" type="password" placeholder="Пароль" required />
+                <button type="submit">Войти</button>
+                <button type="button" id="logout-btn" class="ghost" hidden>Выйти</button>
+            </form>
+        </section>
+
+        <section class="panel" id="create-section" hidden>
+            <h2>Создать тур</h2>
+            <form id="create-form" class="grid">
+                <input name="country" placeholder="Страна" required />
+                <input name="date_in" type="date" required />
+                <input name="date_out" type="date" required />
+                <input name="places" type="number" min="1" placeholder="Мест" required />
+                <input name="price" type="number" min="0.01" step="0.01" placeholder="Цена" required />
+                <button type="submit">Создать</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="row between">
+                <h2>Список туров</h2>
+                <form id="filter-form" class="row">
+                    <input name="q" placeholder="Поиск по стране" />
+                    <button type="submit" class="emerald">Найти</button>
+                    <button type="button" id="reset-filter-btn" class="ghost">Сброс</button>
+                </form>
+            </div>
+            <ul id="tours-list" class="list"></ul>
+        </section>
+
+        <section class="panel" id="detail-section" hidden>
+            <div class="row between">
+                <h2 id="detail-title">Карточка тура</h2>
+                <button type="button" id="delete-tour-btn" class="danger" hidden>Удалить тур</button>
+            </div>
+            <p id="detail-meta" class="muted"></p>
+
+            <form id="edit-form" class="grid" hidden>
+                <input name="country" placeholder="Страна" required />
+                <input name="date_in" type="date" required />
+                <input name="date_out" type="date" required />
+                <input name="places" type="number" min="1" placeholder="Мест" required />
+                <input name="price" type="number" min="0.01" step="0.01" placeholder="Цена" required />
+                <button type="submit">Сохранить</button>
+            </form>
+
+            <h3>Связанные записи (бронирования)</h3>
+            <ul id="bookings-list" class="list"></ul>
+
+            <form id="booking-form" class="row" hidden>
+                <input name="places" type="number" min="1" placeholder="Мест для брони" required />
+                <button type="submit" class="emerald">Добавить бронь</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="/static/app.js" defer></script>
+</body>
+</html>
+
