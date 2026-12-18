@@ -106,8 +106,6 @@ CSRF_COOKIE_NAME = "csrf_token"
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() == "true"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
-
-oauth2_cheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 SECRET_KEY = os.environ["JWT_SECRET"]
 ALGORITHM = os.environ.get("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "30"))
